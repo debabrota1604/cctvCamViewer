@@ -1,0 +1,43 @@
+# =============================
+# Project: Qt RTSP + ONVIF PTZ Starter
+# =============================
+# Minimal, production-ready Qt 6 C++ project that:
+# 1) Plays RTSP video (Qt Multimedia)
+# 2) Talks to ONVIF services (Media, PTZ) via SOAP over HTTP(S)
+# 3) Provides PTZ controls (ContinuousMove + Stop + AbsoluteMove + Zoom)
+# 4) Optional discovery stub (WS-Discovery placeholder)
+#
+# Tested targets: macOS (Apple Silicon/Intel), Linux, Windows
+# Build system: CMake (Qt 6.5+ recommended)
+#
+
+# ---
+# BUILD & RUN (macOS)
+# ---
+# 1) Install Qt 6 (e.g., via Homebrew or Qt Online Installer)
+#    brew install qt
+# 2) Configure & build
+#    mkdir build && cd build
+#    cmake -DCMAKE_PREFIX_PATH=$(brew --prefix qt) ..
+#    cmake --build . -j
+# 3) Run the app
+#    ./QtOnvifRtspPTZ.app/Contents/MacOS/QtOnvifRtspPTZ (or ./QtOnvifRtspPTZ on Linux/Windows)
+#
+# NOTES
+# - Ensure your camera has ONVIF enabled and that you use the ONVIF Device/Media/PTZ service URL as "ONVIF Host". Often it is:
+#   http://<IP>:<port>/onvif/device_service  (the code will discover Media/PTZ endpoints from this)
+# - For RTSP, use your known working URL (e.g., rtsp://user:pass@IP:554/stream1)
+# - If QtMultimedia on your OS can't decode H.264/H.265, consider swapping RtspPlayer to libVLC (vlc-qt) or GStreamer.
+# - Tuning: adjust timeouts, add error handling, and persist profiles.
+# - Security: this includes a minimal WS-Security UsernameToken (PasswordDigest). Some cameras also accept PlainText; prefer digest.
+#
+# TODO (extensions)
+# - Implement WS-Discovery (UDP multicast 239.255.255.250:3702) to auto-find cameras
+# - Add AbsoluteMove/RelativeMove UI
+# - Show video FPS/bitrate, record to file
+# - Switch to libVLC for broader codec support if needed
+
+
+
+Resources:
+https://www.tp-link.com/en/support/faq/2680/
