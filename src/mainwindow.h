@@ -5,6 +5,7 @@
 #include <QVideoWidget>
 #include <QGridLayout>
 #include <QTextEdit>
+#include <QSlider>
 #include "RtspPlayer.h"
 #include "PtzController.h"
 
@@ -22,19 +23,29 @@ private slots:
     void onPtzRight();
     void onPtzZoomIn();
     void onPtzZoomOut();
-
-    void logMessage(const QString &msg);   // 🔹 logging helper
+    void onPtzStop();
+    void loadCredentialsFromFile();
+    void logMessage(const QString &msg);
+    bool isCameraReachable(const QString &ip, quint16 port, int timeoutMs);
 
 private:
-    QLineEdit *m_ipEdit;
-    QLineEdit *m_portEdit;
-    QLineEdit *m_userEdit;
-    QLineEdit *m_passEdit;
-    QLineEdit *m_pathEdit;
-    QPushButton *m_connectBtn;
-    QVideoWidget *m_videoWidget;
-    QTextEdit *m_logArea;   // 🔹 new log section
+    // Connection inputs
+    QLineEdit *m_ipEdit{nullptr};
+    QLineEdit *m_portEdit{nullptr};
+    QLineEdit *m_userEdit{nullptr};
+    QLineEdit *m_passEdit{nullptr};
+    QLineEdit *m_pathEdit{nullptr};
+    QLineEdit *m_profileTokenEdit{nullptr};
+    QPushButton *m_connectBtn{nullptr};
 
-    RtspPlayer *m_rtspPlayer;
-    PtzController *m_ptzController;
+    // Video + PTZ
+    QVideoWidget *m_videoWidget{nullptr};
+    RtspPlayer *m_rtspPlayer{nullptr};
+    PtzController *m_ptzController{nullptr};
+
+    // PTZ speed slider
+    QSlider *m_speedSlider{nullptr};
+
+    // Logs
+    QTextEdit *m_logArea{nullptr};
 };
