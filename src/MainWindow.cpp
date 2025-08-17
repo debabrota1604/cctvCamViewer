@@ -1,65 +1,52 @@
-#include "mainwindow.h"
-#include "RtspPlayer.h"
-#include "PtzController.h"
-
+#include "MainWindow.h"
+#include <QVBoxLayout>
+#include <QFormLayout>
+#include <QUrl>
 #include <QWidget>
 #include <QGridLayout>
-#include <QLineEdit>
-#include <QPushButton>
-#include <QLabel>
-#include <QComboBox>
-#include <QGroupBox>
-#include <QSlider>
-#include <QCheckBox>
-#include <QMessageBox>
+#include <QDateTime>
 
 MainWindow::MainWindow(QWidget *parent)
-    : QMainWindow(parent)
+    : QMainWindow(parent),
+    m_rtspPlayer(new RtspPlayer(this)),
+    m_ptzController(new PtzController(this))
 {
-    auto *central = new QWidget(this);
-    setCentralWidget(central);
+    QWidget *central = new QWidget(this);
+    QVBoxLayout *layout = new QVBoxLayout(central);
 
-    auto *grid = new QGridLayout(central);
+    // --- Connection Form ---
+    QFormLayout *form = new QFormLayout;
 
-    m_player = new RtspPlayer(this);
-    grid->addWidget(m_player->videoWidget(), 0, 0, 1, 4);
-
-    // Connection bar
-    m_rtspUrlEdit = new QLineEdit("rtsp://user:pass@192.168.1.10:554/stream1", this);
-    m_onvifHostEdit = new QLineEdit("http://192.168.1.10:2020", this); // Media/PTZ service base or device service URL
-    m_userEdit = new QLineEdit("user", this);
-    m_passEdit = new QLineEdit("pass", this);
+    m_ipEdit = new QLineEdit("192.168.0.213");
+    m_portEdit = new QLineEdit("554");
+    m_userEdit = new QLineEdit;
+    m_passEdit = new QLineEdit;
     m_passEdit->setEchoMode(QLineEdit::Password);
+    m_pathEdit = new QLineEdit("stream1");
 
-    m_connectBtn = new QPushButton("Connect", this);
-    m_stopBtn = new QPushButton("Stop", this);
+    form->addRow("IP Address:", m_ipEdit);
+    form->addRow("Port:", m_portEdit);
+    form->addRow("Username:", m_userEdit);
+    form->addRow("Password:", m_passEdit);
+    form->addRow("Stream Path:", m_pathEdit);
 
-    grid->addWidget(new QLabel("RTSP:"), 1, 0);
-    grid->addWidget(m_rtspUrlEdit, 1, 1, 1, 3);
-    grid->addWidget(new QLabel("ONVIF Host:"), 2, 0);
-    grid->addWidget(m_onvifHostEdit, 2, 1, 1, 3);
-    grid->addWidget(new QLabel("User:"), 3, 0);
-    grid->addWidget(m_userEdit, 3, 1);
-    grid->addWidget(new QLabel("Pass:"), 3, 2);
-    grid->addWidget(m_passEdit, 3, 3);
+    m_connectBtn = new QPushButton("Connect");
+    form->addRow(m_connectBtn);
 
-    grid->addWidget(m_connectBtn, 4, 0);
-    grid->addWidget(m_stopBtn, 4, 1);
+    m_videoWidget = new QVideoWidget;
 
-    // PTZ controls
-    auto *ptzBox = new QGroupBox("PTZ Controls", this);
-    auto *ptzLayout = new QGridLayout(ptzBox);
+    layout->addLayout(form);
+    layout->addWidget(m_videoWidget);
 
-    auto *btnUp = new QPushButton("▲", ptzBox);
-    auto *btnDown = new QPushButton("▼", ptzBox);
-    auto *btnLeft = new QPushButton("◀", ptzBox);
-    auto *btnRight = new QPushButton("▶", ptzBox);
-    auto *btnZoomIn = new QPushButton("Zoom +", ptzBox);
-    auto *btnZoomOut = new QPushButton("Zoom -", ptzBox);
+    // --- PTZ Controls ---
+    QGridLayout *ptzLayout = new QGridLayout;
 
-    m_speedSlider = new QSlider(Qt::Horizontal, ptzBox);
-    m_speedSlider->setRange(1, 100);
-    m_speedSlider->setValue(40);
+    QPushButton *btnUp = new QPushButton("↑");
+    QPushButton *btnDown = new QPushButton("↓");
+    QPushButton *btnLeft = new QPushButton("←");
+    QPushButton *btnRight = new QPushButton("→");
+    QPushButton *btnZoomIn = new QPushButton("+");
+    QPushButton *btnZoomOut = new QPushButton("-");
 
     ptzLayout->addWidget(btnUp, 0, 1);
     ptzLayout->addWidget(btnLeft, 1, 0);
@@ -67,98 +54,74 @@ MainWindow::MainWindow(QWidget *parent)
     ptzLayout->addWidget(btnDown, 2, 1);
     ptzLayout->addWidget(btnZoomIn, 0, 3);
     ptzLayout->addWidget(btnZoomOut, 2, 3);
-    ptzLayout->addWidget(new QLabel("Speed"), 3, 0);
-    ptzLayout->addWidget(m_speedSlider, 3, 1, 1, 3);
 
-    grid->addWidget(ptzBox, 5, 0, 1, 2);
+    layout->addLayout(ptzLayout);
 
-    // Presets
-    auto *presetBox = new QGroupBox("Presets", this);
-    auto *presetLayout = new QGridLayout(presetBox);
-    m_profileBox = new QComboBox(presetBox);
-    m_presetName = new QLineEdit("Preset1", presetBox);
-    auto *btnSet = new QPushButton("Set Preset", presetBox);
-    auto *btnGoto = new QPushButton("Goto Preset", presetBox);
+    // --- Log Section ---
+    m_logArea = new QTextEdit;
+    m_logArea->setReadOnly(true);
+    m_logArea->setMinimumHeight(100);
+    layout->addWidget(m_logArea);
 
-    presetLayout->addWidget(new QLabel("Profile:"), 0, 0);
-    presetLayout->addWidget(m_profileBox, 0, 1, 1, 3);
-    presetLayout->addWidget(new QLabel("Name:"), 1, 0);
-    presetLayout->addWidget(m_presetName, 1, 1);
-    presetLayout->addWidget(btnSet, 1, 2);
-    presetLayout->addWidget(btnGoto, 1, 3);
+    connect(m_rtspPlayer, &RtspPlayer::logEvent,
+            this, &MainWindow::logMessage);
+    connect(m_ptzController, &PtzController::logEvent,
+            this, &MainWindow::logMessage);
 
-    grid->addWidget(presetBox, 5, 2, 1, 2);
+    setCentralWidget(central);
 
-    m_status = new QLabel("Idle", this);
-    grid->addWidget(m_status, 6, 0, 1, 4);
+    // --- Connect Signals ---
+    connect(m_connectBtn, &QPushButton::clicked,
+            this, &MainWindow::onConnectClicked);
 
-    // PTZ wiring
-    m_ptz = new PtzController(this);
+    connect(btnUp, &QPushButton::clicked, this, &MainWindow::onPtzUp);
+    connect(btnDown, &QPushButton::clicked, this, &MainWindow::onPtzDown);
+    connect(btnLeft, &QPushButton::clicked, this, &MainWindow::onPtzLeft);
+    connect(btnRight, &QPushButton::clicked, this, &MainWindow::onPtzRight);
+    connect(btnZoomIn, &QPushButton::clicked, this, &MainWindow::onPtzZoomIn);
+    connect(btnZoomOut, &QPushButton::clicked, this, &MainWindow::onPtzZoomOut);
 
-    connect(m_connectBtn, &QPushButton::clicked, this, &MainWindow::onConnectClicked);
-    connect(m_stopBtn, &QPushButton::clicked, this, &MainWindow::onStopClicked);
-
-    connect(btnUp, &QPushButton::pressed, this, &MainWindow::onPtzUp);
-    connect(btnDown, &QPushButton::pressed, this, &MainWindow::onPtzDown);
-    connect(btnLeft, &QPushButton::pressed, this, &MainWindow::onPtzLeft);
-    connect(btnRight, &QPushButton::pressed, this, &MainWindow::onPtzRight);
-    connect(btnZoomIn, &QPushButton::pressed, this, &MainWindow::onZoomIn);
-    connect(btnZoomOut, &QPushButton::pressed, this, &MainWindow::onZoomOut);
-
-    // Stop movement on release
-    auto stopWhenReleased = [this](QPushButton *b){ connect(b, &QPushButton::released, this, &MainWindow::onStopClicked); };
-    stopWhenReleased(btnUp); stopWhenReleased(btnDown); stopWhenReleased(btnLeft); stopWhenReleased(btnRight);
-    stopWhenReleased(btnZoomIn); stopWhenReleased(btnZoomOut);
-
-    connect(btnSet, &QPushButton::clicked, this, &MainWindow::onPresetSet);
-    connect(btnGoto, &QPushButton::clicked, this, &MainWindow::onPresetGoto);
+    logMessage("Application started.");
 }
 
 void MainWindow::onConnectClicked() {
-    const auto rtsp = m_rtspUrlEdit->text().trimmed();
-    const auto host = m_onvifHostEdit->text().trimmed();
-    const auto user = m_userEdit->text().trimmed();
-    const auto pass = m_passEdit->text();
+    QString ip = m_ipEdit->text();
+    QString port = m_portEdit->text();
+    QString user = m_userEdit->text();
+    QString pass = m_passEdit->text();
+    QString path = m_pathEdit->text();
 
-    if (rtsp.isEmpty() || host.isEmpty()) {
-        QMessageBox::warning(this, "Missing", "Please enter RTSP URL and ONVIF host/service URL.");
-        return;
-    }
+    QString encodedUser = QString::fromUtf8(QUrl::toPercentEncoding(user));
+    QString encodedPass = QString::fromUtf8(QUrl::toPercentEncoding(pass));
 
-    m_player->play(rtsp);
-    m_status->setText("Connecting stream…");
+    QString rtspUrl = QString("rtsp://%1:%2@%3:%4/%5")
+                          .arg(encodedUser)
+                          .arg(encodedPass)
+                          .arg(ip)
+                          .arg(port)
+                          .arg(path);
 
-    m_ptz->setCredentials(user, pass);
-    m_ptz->setDeviceAddress(host);
+    logMessage("Connecting to RTSP stream: " + rtspUrl);
 
-    // Query media profiles to populate the combo
-    m_profileBox->clear();
-    const auto profiles = m_ptz->getProfiles();
-    for (const auto &p : profiles)
-        m_profileBox->addItem(p.friendlyName, p.token);
+    m_rtspPlayer->playStream(rtspUrl, m_videoWidget);
 
-    m_status->setText("Connected");
+    QString onvifUrl = QString("http://%1:%2/onvif/device_service")
+                           .arg(ip).arg(port);
+    m_ptzController->connectToCamera(onvifUrl, user, pass);
+
+    logMessage("ONVIF PTZ client initialized for " + onvifUrl);
 }
 
-void MainWindow::onStopClicked() {
-    m_ptz->stop();
-}
+// --- PTZ Slots ---
+void MainWindow::onPtzUp()    { m_ptzController->moveUp(); logMessage("PTZ Up command sent."); }
+void MainWindow::onPtzDown()  { m_ptzController->moveDown(); logMessage("PTZ Down command sent."); }
+void MainWindow::onPtzLeft()  { m_ptzController->moveLeft(); logMessage("PTZ Left command sent."); }
+void MainWindow::onPtzRight() { m_ptzController->moveRight(); logMessage("PTZ Right command sent."); }
+void MainWindow::onPtzZoomIn(){ m_ptzController->zoomIn(); logMessage("PTZ Zoom In command sent."); }
+void MainWindow::onPtzZoomOut(){ m_ptzController->zoomOut(); logMessage("PTZ Zoom Out command sent."); }
 
-void MainWindow::onPtzUp()    { m_ptz->continuousMove(0.0, + m_speedSlider->value()/100.0, 0.0); }
-void MainWindow::onPtzDown()  { m_ptz->continuousMove(0.0, -m_speedSlider->value()/100.0, 0.0); }
-void MainWindow::onPtzLeft()  { m_ptz->continuousMove(-m_speedSlider->value()/100.0, 0.0, 0.0); }
-void MainWindow::onPtzRight() { m_ptz->continuousMove(+m_speedSlider->value()/100.0, 0.0, 0.0); }
-void MainWindow::onZoomIn()   { m_ptz->continuousMove(0.0, 0.0, +m_speedSlider->value()/100.0); }
-void MainWindow::onZoomOut()  { m_ptz->continuousMove(0.0, 0.0, -m_speedSlider->value()/100.0); }
-
-void MainWindow::onPresetSet() {
-    const auto name = m_presetName->text().trimmed();
-    const auto token = m_profileBox->currentData().toString();
-    m_ptz->setPreset(token, name);
-}
-
-void MainWindow::onPresetGoto() {
-    const auto token = m_profileBox->currentData().toString();
-    const auto name  = m_presetName->text().trimmed();
-    m_ptz->gotoPresetByName(token, name);
+// --- Logging helper ---
+void MainWindow::logMessage(const QString &msg) {
+    QString timestamp = QDateTime::currentDateTime().toString("hh:mm:ss");
+    m_logArea->append("[" + timestamp + "] " + msg);
 }

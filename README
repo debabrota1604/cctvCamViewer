@@ -37,6 +37,8 @@
 # - Show video FPS/bitrate, record to file
 # - Switch to libVLC for broader codec support if needed
 
+Dependencies:
+brew install qt gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-libav
 
 
 Resources:

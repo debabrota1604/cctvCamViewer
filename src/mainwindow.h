@@ -1,44 +1,40 @@
 #pragma once
 #include <QMainWindow>
-#include <QPointer>
-
-class RtspPlayer;
-class PtzController;
-class QLineEdit;
-class QPushButton;
-class QLabel;
-class QComboBox;
-class QSlider;
+#include <QLineEdit>
+#include <QPushButton>
+#include <QVideoWidget>
+#include <QGridLayout>
+#include <QTextEdit>
+#include "RtspPlayer.h"
+#include "PtzController.h"
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
+
 public:
     explicit MainWindow(QWidget *parent = nullptr);
 
 private slots:
     void onConnectClicked();
-    void onStopClicked();
     void onPtzUp();
     void onPtzDown();
     void onPtzLeft();
     void onPtzRight();
-    void onZoomIn();
-    void onZoomOut();
-    void onPresetSet();
-    void onPresetGoto();
+    void onPtzZoomIn();
+    void onPtzZoomOut();
+
+    void logMessage(const QString &msg);   // 🔹 logging helper
 
 private:
-    QPointer<RtspPlayer> m_player;
-    QPointer<PtzController> m_ptz;
+    QLineEdit *m_ipEdit;
+    QLineEdit *m_portEdit;
+    QLineEdit *m_userEdit;
+    QLineEdit *m_passEdit;
+    QLineEdit *m_pathEdit;
+    QPushButton *m_connectBtn;
+    QVideoWidget *m_videoWidget;
+    QTextEdit *m_logArea;   // 🔹 new log section
 
-    QLineEdit *m_rtspUrlEdit{nullptr};
-    QLineEdit *m_onvifHostEdit{nullptr};
-    QLineEdit *m_userEdit{nullptr};
-    QLineEdit *m_passEdit{nullptr};
-    QPushButton *m_connectBtn{nullptr};
-    QPushButton *m_stopBtn{nullptr};
-    QLabel *m_status{nullptr};
-    QComboBox *m_profileBox{nullptr};
-    QLineEdit *m_presetName{nullptr};
-    QSlider *m_speedSlider{nullptr};
+    RtspPlayer *m_rtspPlayer;
+    PtzController *m_ptzController;
 };

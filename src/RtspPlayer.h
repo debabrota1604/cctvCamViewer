@@ -1,19 +1,22 @@
 #pragma once
 #include <QObject>
-#include <QPointer>
-
-class QVideoWidget;
-class QMediaPlayer;
+#include <QVideoWidget>
+#include <QMediaPlayer>
 
 class RtspPlayer : public QObject {
     Q_OBJECT
+
 public:
-    explicit RtspPlayer(QObject *parent=nullptr);
-    QWidget* videoWidget() const; // for layout
-    void play(const QString &rtspUrl);
-    void stop();
+    explicit RtspPlayer(QObject *parent = nullptr);
+    void playStream(const QString &url, QVideoWidget *videoWidget);
+
+signals:
+    void logEvent(const QString &msg);
+
+private slots:
+    void handleError(QMediaPlayer::Error error, const QString &errorString);
+    void handleStateChanged(QMediaPlayer::PlaybackState state);
 
 private:
-    QPointer<QMediaPlayer> m_player;
-    QPointer<QVideoWidget> m_video;
+    QMediaPlayer *m_player;
 };
